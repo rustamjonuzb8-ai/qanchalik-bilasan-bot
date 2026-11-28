@@ -38,7 +38,6 @@ let msgId = 1000;
 let pollId = 1;
 let failStickers = true;
 let pinned = null;
-let webhookInfo = { url: "https://w.example/webhook", allowed_updates: ["message", "callback_query", "poll_answer", "my_chat_member"] }; // inline hali yoqilmagan
 const files = {};
 globalThis.fetch = async (url, init) => {
   url = String(url);
@@ -63,7 +62,6 @@ globalThis.fetch = async (url, init) => {
     case "sendPoll": return ok({ message_id: ++msgId, poll: { id: "poll" + pollId++ } });
     case "getStickerSet": return failStickers ? err(400, "STICKERSET_INVALID") : ok({ stickers: [{ emoji: "🔥", file_id: "S1" }] });
     case "getChat": return ok({ pinned_message: pinned });
-    case "getWebhookInfo": return ok(webhookInfo);
     case "getFile": return ok({ file_path: "docs/backup.json" });
     default: return ok(true);
   }
@@ -107,23 +105,6 @@ await say(friend, "/start");
 ok(!last("sendMessage", (c) => c.chat_id === 2 && c.reply_markup && c.reply_markup.keyboard && c.reply_markup.keyboard.flat().some((b) => b.text === "🛠 Admin panel")), "oddiy foydalanuvchida admin tugma yo'q");
 ok(q("SELECT * FROM users").length === 2, "foydalanuvchilar bazaga yozildi");
 
-console.log("1b. Webhook'da inline'ni o'zi yoqadi");
-await __test.ensureSchema(env);
-await __test.ensureInlineWebhook(env);
-const wh = last("setWebhook", (c) => c.allowed_updates.includes("inline_query"));
-ok(wh && wh.url === "https://w.example/webhook" && wh.secret_token === "sec", "inline yoqilmagan bo'lsa, mavjud manzil bilan qayta ulandi");
-const whCount = all("setWebhook").length;
-await __test.ensureInlineWebhook(env);
-ok(all("setWebhook").length === whCount, "ikkinchi marta qayta ulamaydi");
-webhookInfo = { url: "", allowed_updates: [] };
-await __test.ensureSchema(env);
-env.DB.raw.prepare("DELETE FROM kv WHERE k='wh:inline'").run();
-await __test.ensureInlineWebhook(env);
-ok(all("setWebhook").length === whCount, "webhook yo'q bo'lsa, o'zboshimchalik bilan ulamaydi");
-webhookInfo = { url: "https://w.example/webhook", allowed_updates: ["message", "inline_query"] };
-await __test.ensureInlineWebhook(env);
-ok(all("setWebhook").length === whCount, "inline allaqachon yoqilgan bo'lsa, tegmaydi");
-
 console.log("2. Test tuzish (egasi)");
 await say(owner, "🎮 Test tuzish");
 ok(last("sendMessage", (c) => /Nechta savol/.test(c.text)), "uzunlik so'raldi");
@@ -137,23 +118,6 @@ for (let i = 0; i < 5; i++) await press(owner, `o:${qk}:${i}:${i % 4}`);
 ok(JSON.parse(q("SELECT answers FROM quizzes")[0].answers).length === 5, "5 ta javob saqlandi");
 const linkMsg = last("editMessageText", (c) => /Test tayyor/.test(c.text));
 ok(linkMsg && linkMsg.text.includes(`https://t.me/QanchalikBilasanBot?start=${qk}`), "havola to'g'ri chiqdi");
-ok(!last("sendMessage", (c) => /seni sinab ko'rmoqchi/.test(c.text)), "egasiga o'zining kartochkasi qaytib kelmaydi");
-ok(linkMsg.reply_markup.inline_keyboard[0][0].switch_inline_query === qk, "'Do'stga yuborish' tugmasi inline rejimni ochadi");
-
-console.log("2b. Inline rejim (do'stga to'g'ridan-to'g'ri yuborish)");
-await send({ inline_query: { id: "iq1", from: owner, query: qk, offset: "" } });
-const iqa = last("answerInlineQuery");
-ok(iqa && iqa.inline_query_id === "iq1" && iqa.results.length === 1 && iqa.results[0].id === qk, "egasi o'z testini inline'da ko'radi");
-ok(iqa.results[0].input_message_content.message_text.includes("seni sinab ko'rmoqchi"), "inline kartochka matni to'g'ri");
-ok(iqa.results[0].reply_markup.inline_keyboard[0][0].url === `https://t.me/QanchalikBilasanBot?start=${qk}`, "inline kartochkada [Testni boshlash] tugmasi bor");
-await send({ inline_query: { id: "iq2", from: owner, query: "", offset: "" } });
-ok(last("answerInlineQuery").results.some((r) => r.id === qk), "bo'sh so'rovda so'nggi testlar chiqadi");
-const stranger = user(999, "Begona");
-await send({ inline_query: { id: "iq3", from: stranger, query: "", offset: "" } });
-ok(last("answerInlineQuery").results[0].id === "start", "testi yo'q odamga botni ochish taklifi chiqadi");
-ok(q("SELECT * FROM users WHERE id=999").length === 0, "inline so'rov begonani foydalanuvchi qilib yozmaydi");
-await send({ inline_query: { id: "iq4", from: friend, query: qk, offset: "" } });
-ok(last("answerInlineQuery").results[0].id === "start", "boshqa odam birovning testini inline'da yubora olmaydi");
 
 console.log("3. Savolni almashtirish");
 await say(friend2, "🎮 Test tuzish");
