@@ -951,8 +951,23 @@ async function housekeeping(env) {
   await run(env, "DELETE FROM daily_votes WHERE day<?", cutoff);
 }
 
+const ALLOWED_UPDATES = ["message", "callback_query", "poll_answer", "my_chat_member", "inline_query"];
+
+// Webhook'da inline so'rovlar yoqilmagan bo'lsa, o'zi yoqadi (mavjud webhook manzili o'zgarmaydi). Bir marta bajariladi.
+async function ensureInlineWebhook(env) {
+  if (!env.WEBHOOK_SECRET || (await kvGet(env, "wh:inline")) === "ok") return;
+  const info = await tg(env, "getWebhookInfo");
+  if (!info || !info.url) return; // webhook yo'q: tegmaymiz
+  if (!(info.allowed_updates || []).includes("inline_query")) {
+    await tg(env, "setWebhook", { url: info.url, secret_token: env.WEBHOOK_SECRET, allowed_updates: ALLOWED_UPDATES });
+    console.log("Webhook yangilandi: inline_query yoqildi");
+  }
+  await kvSet(env, "wh:inline", "ok");
+}
+
 async function tick(env) {
   await ensureSchema(env);
+  await ensureInlineWebhook(env).catch((e) => console.log("Webhook tekshiruv xato:", e.message));
   const busy = await broadcastTick(env).catch((e) => { console.log("Broadcast xato:", e.message); return false; });
   if (!busy) await dailyTick(env).catch((e) => console.log("Kunlik savol xato:", e.message));
   if (new Date().getUTCMinutes() === 0) await housekeeping(env).catch((e) => console.log("Tozalash xato:", e.message));
@@ -1213,7 +1228,7 @@ export default {
       const res = await tg(env, "setWebhook", {
         url: url.origin + "/webhook",
         secret_token: env.WEBHOOK_SECRET,
-        allowed_updates: ["message", "callback_query", "poll_answer", "my_chat_member", "inline_query"],
+        allowed_updates: ALLOWED_UPDATES,
       }).catch((e) => "XATO: " + e.message);
       await tg(env, "setMyCommands", { commands: COMMAND_LIST }).catch(() => {});
       return text("setWebhook: " + JSON.stringify(res));
@@ -1261,4 +1276,4 @@ export default {
 };
 
 // sinov uchun
-export const __test = { tick, handleUpdate, backupData, mergeBackup, ensureSchema };
+export const __test = { tick, handleUpdate, backupData, mergeBackup, ensureSchema, ensureInlineWebhook };

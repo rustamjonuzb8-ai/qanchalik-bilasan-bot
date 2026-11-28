@@ -38,6 +38,7 @@ let msgId = 1000;
 let pollId = 1;
 let failStickers = true;
 let pinned = null;
+let webhookInfo = { url: "https://w.example/webhook", allowed_updates: ["message", "callback_query", "poll_answer", "my_chat_member"] }; // inline hali yoqilmagan
 const files = {};
 globalThis.fetch = async (url, init) => {
   url = String(url);
@@ -62,6 +63,7 @@ globalThis.fetch = async (url, init) => {
     case "sendPoll": return ok({ message_id: ++msgId, poll: { id: "poll" + pollId++ } });
     case "getStickerSet": return failStickers ? err(400, "STICKERSET_INVALID") : ok({ stickers: [{ emoji: "🔥", file_id: "S1" }] });
     case "getChat": return ok({ pinned_message: pinned });
+    case "getWebhookInfo": return ok(webhookInfo);
     case "getFile": return ok({ file_path: "docs/backup.json" });
     default: return ok(true);
   }
@@ -104,6 +106,23 @@ ok(last("sendMessage", (c) => c.text === "👋"), "stiker topilmasa emoji yubori
 await say(friend, "/start");
 ok(!last("sendMessage", (c) => c.chat_id === 2 && c.reply_markup && c.reply_markup.keyboard && c.reply_markup.keyboard.flat().some((b) => b.text === "🛠 Admin panel")), "oddiy foydalanuvchida admin tugma yo'q");
 ok(q("SELECT * FROM users").length === 2, "foydalanuvchilar bazaga yozildi");
+
+console.log("1b. Webhook'da inline'ni o'zi yoqadi");
+await __test.ensureSchema(env);
+await __test.ensureInlineWebhook(env);
+const wh = last("setWebhook", (c) => c.allowed_updates.includes("inline_query"));
+ok(wh && wh.url === "https://w.example/webhook" && wh.secret_token === "sec", "inline yoqilmagan bo'lsa, mavjud manzil bilan qayta ulandi");
+const whCount = all("setWebhook").length;
+await __test.ensureInlineWebhook(env);
+ok(all("setWebhook").length === whCount, "ikkinchi marta qayta ulamaydi");
+webhookInfo = { url: "", allowed_updates: [] };
+await __test.ensureSchema(env);
+env.DB.raw.prepare("DELETE FROM kv WHERE k='wh:inline'").run();
+await __test.ensureInlineWebhook(env);
+ok(all("setWebhook").length === whCount, "webhook yo'q bo'lsa, o'zboshimchalik bilan ulamaydi");
+webhookInfo = { url: "https://w.example/webhook", allowed_updates: ["message", "inline_query"] };
+await __test.ensureInlineWebhook(env);
+ok(all("setWebhook").length === whCount, "inline allaqachon yoqilgan bo'lsa, tegmaydi");
 
 console.log("2. Test tuzish (egasi)");
 await say(owner, "🎮 Test tuzish");
