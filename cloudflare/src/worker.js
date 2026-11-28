@@ -217,6 +217,7 @@ function makeCtx(env, update) {
     (update.message && update.message.from) ||
     (c && c.from) ||
     (update.poll_answer && update.poll_answer.user) ||
+    (update.inline_query && update.inline_query.from) ||
     (update.my_chat_member && update.my_chat_member.from) ||
     null;
   const chatId = msg ? msg.chat.id : from ? from.id : null;
@@ -597,12 +598,59 @@ async function showOwnerQ(ctx, quiz, step) {
   return put(ctx, `${L.bar(step, n)}  ${step + 1}/${n}\n\n${q.o}`, ik(rows));
 }
 
+// "Do'stga yuborish": do'st tanlanadi va chiroyli kartochka (tugmali) o'sha chatga tushadi (inline rejim)
 async function shareKb(env, qk) {
-  const link = await linkFor(env, qk);
-  const share =
-    "https://t.me/share/url?url=" + encodeURIComponent(link) +
-    "&text=" + encodeURIComponent("Meni qanchalik taniysan? 😏 Sinab ko'r, necha foiz chiqarkan!");
-  return ik([[urlBtn("📤 Do'stga yuborish", share)], [cb("🏆 Natijalarim", "res")]]);
+  return ik([[{ text: "📤 Do'stga yuborish", switch_inline_query: qk }], [cb("🏆 Natijalarim", "res")]]);
+}
+
+const cardText = (quiz) =>
+  `🔥 ${quiz.ownerName} seni sinab ko'rmoqchi!\n\n` +
+  `Sen uni qanchalik taniysan? 🤔\n\n` +
+  `🎯 ${quiz.qids.length} ta savol · atigi 1 daqiqa\n\n` +
+  `👇 Bosib ko'r, necha foiz chiqarkan?`;
+
+// @QanchalikBilasanBot yozilganda chiqadigan natijalar
+async function onInlineQuery(ctx, iq) {
+  const { env } = ctx;
+  const wanted = String(iq.query || "").trim();
+  let quizzes = [];
+  const one = wanted ? await getQuiz(env, wanted) : null;
+  if (one && one.owner === iq.from.id && one.answers.length === one.qids.length) {
+    quizzes = [one];
+  } else {
+    const rows = await all(
+      env,
+      "SELECT qk FROM quizzes WHERE owner=? AND json_array_length(answers)=json_array_length(qids) ORDER BY t DESC LIMIT 5",
+      iq.from.id
+    );
+    for (const r of rows) {
+      const qz = await getQuiz(env, r.qk);
+      if (qz) quizzes.push(qz);
+    }
+  }
+  const results = [];
+  for (const qz of quizzes) {
+    results.push({
+      type: "article",
+      id: qz.key,
+      title: "🔥 Do'stga yuborish",
+      description: `Mening testim · ${qz.qids.length} ta savol`,
+      input_message_content: { message_text: cardText(qz), link_preview_options: { is_disabled: true } },
+      ...ik([[urlBtn("▶️ Testni boshlash", await linkFor(env, qz.key))]]),
+    });
+  }
+  if (!results.length) {
+    // testi yo'q odam uchun: botni ochish taklifi
+    results.push({
+      type: "article",
+      id: "start",
+      title: "🎮 Do'stingni qanchalik bilasan?",
+      description: "Botga kirib o'z testingni tuz",
+      input_message_content: { message_text: "🎮 Do'stlaring seni qanchalik biladi? 😏\n\nO'z testingni tuz va tekshir 👇", link_preview_options: { is_disabled: true } },
+      ...ik([[urlBtn("▶️ Botni ochish", `https://t.me/${await botName(env)}`)]]),
+    });
+  }
+  return tg(env, "answerInlineQuery", { inline_query_id: iq.id, results, cache_time: 0, is_personal: true });
 }
 
 // Do'stlarga uzatish (forward) uchun chiroyli taklif: ochiq havola o'rniga [▶️ Testni boshlash] tugmasi
@@ -610,11 +658,7 @@ async function inviteCard(env, chatId, qk, quiz) {
   const link = await linkFor(env, qk);
   return tg(env, "sendMessage", {
     chat_id: chatId,
-    text:
-      `🔥 ${quiz.ownerName} seni sinab ko'rmoqchi!\n\n` +
-      `Sen uni qanchalik taniysan? 🤔\n\n` +
-      `🎯 ${quiz.qids.length} ta savol · atigi 1 daqiqa\n\n` +
-      `👇 Bosib ko'r, necha foiz chiqarkan?`,
+    text: cardText(quiz),
     ...ik([[urlBtn("▶️ Testni boshlash", link)]]),
     link_preview_options: { is_disabled: true },
   });
@@ -1141,6 +1185,8 @@ async function handleUpdate(env, u) {
     }
     return;
   }
+  // inline so'rov: botni hali ochmagan odam ham yozishi mumkin, shuning uchun foydalanuvchi sifatida yozib qo'ymaymiz
+  if (u.inline_query) return onInlineQuery(ctx, u.inline_query);
   if (ctx.from && !ctx.from.is_bot) await touch(env, ctx.from);
   if (u.poll_answer) return onPollAnswer(ctx, u.poll_answer);
   if (u.callback_query) return onCallback(ctx, u.callback_query);
@@ -1167,7 +1213,7 @@ export default {
       const res = await tg(env, "setWebhook", {
         url: url.origin + "/webhook",
         secret_token: env.WEBHOOK_SECRET,
-        allowed_updates: ["message", "callback_query", "poll_answer", "my_chat_member"],
+        allowed_updates: ["message", "callback_query", "poll_answer", "my_chat_member", "inline_query"],
       }).catch((e) => "XATO: " + e.message);
       await tg(env, "setMyCommands", { commands: COMMAND_LIST }).catch(() => {});
       return text("setWebhook: " + JSON.stringify(res));

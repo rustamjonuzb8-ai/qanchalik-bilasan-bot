@@ -121,6 +121,22 @@ ok(linkMsg && linkMsg.text.includes(`https://t.me/QanchalikBilasanBot?start=${qk
 const card = last("sendMessage", (c) => /seni sinab ko'rmoqchi/.test(c.text));
 ok(card && card.reply_markup.inline_keyboard[0][0].url === `https://t.me/QanchalikBilasanBot?start=${qk}` && /Testni boshlash/.test(card.reply_markup.inline_keyboard[0][0].text), "taklif kartochkasida [Testni boshlash] tugmasi bor");
 ok(card && !card.text.includes("t.me/"), "kartochka matnida ochiq havola ko'rinmaydi");
+ok(linkMsg.reply_markup.inline_keyboard[0][0].switch_inline_query === qk, "'Do'stga yuborish' tugmasi inline rejimni ochadi");
+
+console.log("2b. Inline rejim (do'stga to'g'ridan-to'g'ri yuborish)");
+await send({ inline_query: { id: "iq1", from: owner, query: qk, offset: "" } });
+const iqa = last("answerInlineQuery");
+ok(iqa && iqa.inline_query_id === "iq1" && iqa.results.length === 1 && iqa.results[0].id === qk, "egasi o'z testini inline'da ko'radi");
+ok(iqa.results[0].input_message_content.message_text.includes("seni sinab ko'rmoqchi"), "inline kartochka matni to'g'ri");
+ok(iqa.results[0].reply_markup.inline_keyboard[0][0].url === `https://t.me/QanchalikBilasanBot?start=${qk}`, "inline kartochkada [Testni boshlash] tugmasi bor");
+await send({ inline_query: { id: "iq2", from: owner, query: "", offset: "" } });
+ok(last("answerInlineQuery").results.some((r) => r.id === qk), "bo'sh so'rovda so'nggi testlar chiqadi");
+const stranger = user(999, "Begona");
+await send({ inline_query: { id: "iq3", from: stranger, query: "", offset: "" } });
+ok(last("answerInlineQuery").results[0].id === "start", "testi yo'q odamga botni ochish taklifi chiqadi");
+ok(q("SELECT * FROM users WHERE id=999").length === 0, "inline so'rov begonani foydalanuvchi qilib yozmaydi");
+await send({ inline_query: { id: "iq4", from: friend, query: qk, offset: "" } });
+ok(last("answerInlineQuery").results[0].id === "start", "boshqa odam birovning testini inline'da yubora olmaydi");
 
 console.log("3. Savolni almashtirish");
 await say(friend2, "🎮 Test tuzish");
