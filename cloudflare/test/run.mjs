@@ -137,9 +137,7 @@ for (let i = 0; i < 5; i++) await press(owner, `o:${qk}:${i}:${i % 4}`);
 ok(JSON.parse(q("SELECT answers FROM quizzes")[0].answers).length === 5, "5 ta javob saqlandi");
 const linkMsg = last("editMessageText", (c) => /Test tayyor/.test(c.text));
 ok(linkMsg && linkMsg.text.includes(`https://t.me/QanchalikBilasanBot?start=${qk}`), "havola to'g'ri chiqdi");
-const card = last("sendMessage", (c) => /seni sinab ko'rmoqchi/.test(c.text));
-ok(card && card.reply_markup.inline_keyboard[0][0].url === `https://t.me/QanchalikBilasanBot?start=${qk}` && /Testni boshlash/.test(card.reply_markup.inline_keyboard[0][0].text), "taklif kartochkasida [Testni boshlash] tugmasi bor");
-ok(card && !card.text.includes("t.me/"), "kartochka matnida ochiq havola ko'rinmaydi");
+ok(!last("sendMessage", (c) => /seni sinab ko'rmoqchi/.test(c.text)), "egasiga o'zining kartochkasi qaytib kelmaydi");
 ok(linkMsg.reply_markup.inline_keyboard[0][0].switch_inline_query === qk, "'Do'stga yuborish' tugmasi inline rejimni ochadi");
 
 console.log("2b. Inline rejim (do'stga to'g'ridan-to'g'ri yuborish)");

@@ -653,17 +653,6 @@ async function onInlineQuery(ctx, iq) {
   return tg(env, "answerInlineQuery", { inline_query_id: iq.id, results, cache_time: 0, is_personal: true });
 }
 
-// Do'stlarga uzatish (forward) uchun chiroyli taklif: ochiq havola o'rniga [▶️ Testni boshlash] tugmasi
-async function inviteCard(env, chatId, qk, quiz) {
-  const link = await linkFor(env, qk);
-  return tg(env, "sendMessage", {
-    chat_id: chatId,
-    text: cardText(quiz),
-    ...ik([[urlBtn("▶️ Testni boshlash", link)]]),
-    link_preview_options: { is_disabled: true },
-  });
-}
-
 async function myLinks(ctx) {
   const { env } = ctx;
   const mine = await all(
@@ -988,8 +977,7 @@ async function cmdStart(ctx, key) {
     return ctx.reply(WELCOME, mainKb(env, ctx.from.id));
   }
   if (quiz.owner === ctx.from.id) {
-    await ctx.reply("Bu sizning o'z testingiz 😄 Pastdagi xabarni do'stingizga uzating (forward)!", await shareKb(env, key));
-    return inviteCard(env, ctx.chatId, key, quiz);
+    return ctx.reply("Bu sizning o'z testingiz 😄 Pastdagi tugma orqali do'stingizga yuboring!", await shareKb(env, key));
   }
   const prev = await first(env, "SELECT p FROM results WHERE qk=? AND uid=?", key, ctx.from.id);
   if (prev) {
@@ -1107,10 +1095,9 @@ async function onCallback(ctx, c) {
     await put(
       ctx,
       `${L.bar(quiz.qids.length, quiz.qids.length)}  ✅ Test tayyor!\n\nMana sizning havolangiz:\n${link}\n\n` +
-        `Pastdagi chiroyli xabarni do'stlaringizga uzating (forward) 👇 Javoblaringiz sir saqlanadi, ular faqat taxmin qiladi 🤫`,
+        `Pastdagi «📤 Do'stga yuborish» tugmasini bosib, do'stingizni tanlang 👇 Javoblaringiz sir saqlanadi, ular faqat taxmin qiladi 🤫`,
       await shareKb(env, key)
     );
-    await inviteCard(env, ctx.chatId, key, quiz);
     return sendSticker(env, ctx.chatId, "win");
   }
   if ((m = /^r:(\w+):(\d+)$/.exec(d))) {
