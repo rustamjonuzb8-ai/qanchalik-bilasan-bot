@@ -605,6 +605,21 @@ async function shareKb(env, qk) {
   return ik([[urlBtn("📤 Do'stga yuborish", share)], [cb("🏆 Natijalarim", "res")]]);
 }
 
+// Do'stlarga uzatish (forward) uchun chiroyli taklif: ochiq havola o'rniga [▶️ Testni boshlash] tugmasi
+async function inviteCard(env, chatId, qk, quiz) {
+  const link = await linkFor(env, qk);
+  return tg(env, "sendMessage", {
+    chat_id: chatId,
+    text:
+      `🔥 ${quiz.ownerName} seni sinab ko'rmoqchi!\n\n` +
+      `Sen uni qanchalik taniysan? 🤔\n\n` +
+      `🎯 ${quiz.qids.length} ta savol · atigi 1 daqiqa\n\n` +
+      `👇 Bosib ko'r, necha foiz chiqarkan?`,
+    ...ik([[urlBtn("▶️ Testni boshlash", link)]]),
+    link_preview_options: { is_disabled: true },
+  });
+}
+
 async function myLinks(ctx) {
   const { env } = ctx;
   const mine = await all(
@@ -914,7 +929,8 @@ async function cmdStart(ctx, key) {
     return ctx.reply(WELCOME, mainKb(env, ctx.from.id));
   }
   if (quiz.owner === ctx.from.id) {
-    return ctx.reply("Bu sizning o'z testingiz 😄 Havolani do'stingizga yuboring!", await shareKb(env, key));
+    await ctx.reply("Bu sizning o'z testingiz 😄 Pastdagi xabarni do'stingizga uzating (forward)!", await shareKb(env, key));
+    return inviteCard(env, ctx.chatId, key, quiz);
   }
   const prev = await first(env, "SELECT p FROM results WHERE qk=? AND uid=?", key, ctx.from.id);
   if (prev) {
@@ -1032,9 +1048,10 @@ async function onCallback(ctx, c) {
     await put(
       ctx,
       `${L.bar(quiz.qids.length, quiz.qids.length)}  ✅ Test tayyor!\n\nMana sizning havolangiz:\n${link}\n\n` +
-        `Uni do'stlaringizga yuboring. Javoblaringiz sir saqlanadi, ular faqat taxmin qiladi 🤫`,
+        `Pastdagi chiroyli xabarni do'stlaringizga uzating (forward) 👇 Javoblaringiz sir saqlanadi, ular faqat taxmin qiladi 🤫`,
       await shareKb(env, key)
     );
+    await inviteCard(env, ctx.chatId, key, quiz);
     return sendSticker(env, ctx.chatId, "win");
   }
   if ((m = /^r:(\w+):(\d+)$/.exec(d))) {
