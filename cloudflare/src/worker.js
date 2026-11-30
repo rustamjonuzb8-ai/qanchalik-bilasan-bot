@@ -291,32 +291,96 @@ async function statsText(env) {
   ].join("\n");
 }
 
-async function showUsers(ctx) {
+// Foydalanuvchilar ro'yxati: filtr (a = hammasi, f = faol, b = botni bloklaganlar) va sahifalash
+const USERS_PER_PAGE = 15;
+const USER_FILTERS = {
+  a: { title: "Hammasi", where: "" },
+  f: { title: "Faol", where: "WHERE blocked=0" },
+  b: { title: "Botni bloklaganlar", where: "WHERE blocked=1" },
+};
+const cutText = (s, max) => {
+  const chars = Array.from(String(s || "").replace(/\s+/g, " ").trim());
+  return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : chars.join("");
+};
+// qo'shilgan sana (Toshkent vaqti): 30.11.2026
+const joinedDate = (ms) => {
+  if (!ms || ms < 1e12) return "";
+  const [y, m, d] = new Date(ms + TZ_MS).toISOString().slice(0, 10).split("-");
+  return `${d}.${m}.${y}`;
+};
+
+async function showUsers(ctx, filter = "a", page = 0) {
   if (ctx.chatId !== ctx.from.id) return ctx.reply("Ro'yxatni botning shaxsiy chatida oching.");
-  const users = await all(ctx.env, "SELECT id, name, username, blocked FROM users ORDER BY joined DESC LIMIT 15");
-  const total = (await first(ctx.env, "SELECT COUNT(*) c FROM users")).c;
+  const { env } = ctx;
+  if (!USER_FILTERS[filter]) filter = "a";
+  const count = async (where) => (await first(env, `SELECT COUNT(*) c FROM users ${where}`)).c;
+  const total = await count("");
+  const blockedCount = await count("WHERE blocked=1");
+  const activeCount = total - blockedCount;
+  const inFilter = filter === "a" ? total : filter === "f" ? activeCount : blockedCount;
+  const pages = Math.max(1, Math.ceil(inFilter / USERS_PER_PAGE));
+  page = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+  const users = await all(
+    env,
+    `SELECT id, name, username, blocked, joined FROM users ${USER_FILTERS[filter].where} ORDER BY joined DESC, id DESC LIMIT ? OFFSET ?`,
+    USERS_PER_PAGE, page * USERS_PER_PAGE
+  );
+
   const entities = [], rows = [];
-  let text = "👥 So'nggi foydalanuvchilar:\n\n";
+  let text = `👥 Foydalanuvchilar — ${USER_FILTERS[filter].title}\n\n`;
   for (const [i, u] of users.entries()) {
+    const n = page * USERS_PER_PAGE + i + 1;
     const username = u.username || "";
-    const label = (u.name || "Foydalanuvchi") + (username ? " @" + username : "");
+    const label = cutText(u.name || "Foydalanuvchi", 30) + (username ? " @" + username : "");
     const url = /^[a-z0-9_]+$/i.test(username) ? `https://t.me/${username}` : `tg://user?id=${u.id}`;
-    text += `${i + 1}. `;
+    text += `${n}. `;
     entities.push({ type: "text_link", offset: text.length, length: label.length, url });
-    text += label + (u.blocked ? " 🚫" : "") + "\n";
-    rows.push([urlBtn(`👤 ${i + 1}. ${username ? "@" + username : u.name || "Profil"}`, url)]);
+    const date = joinedDate(u.joined);
+    text += label + (u.blocked ? " 🚫" : "") + (date ? ` · ${date}` : "") + "\n";
+    rows.push([urlBtn(`👤 ${n}. ${username ? "@" + username : cutText(u.name, 25) || "Profil"}`, url)]);
   }
-  if (!users.length) text += "Hali yo'q\n";
-  text += `\nJami: ${total}`;
+  if (!users.length) text += "Bu bo'limda hali hech kim yo'q\n";
+  text += `\n👥 Jami: ${total} · ✅ Faol: ${activeCount} · 🚫 Bloklagan: ${blockedCount}`;
+  text += `\n📄 Sahifa ${page + 1}/${pages}`;
+  text += "\n\n🚫 — botni bloklagan. Ism yoki tugmani bossangiz, profili ochiladi.";
+
+  const mark = (key, label) => cb((filter === key ? "• " : "") + label, `a:u_${key}_0`);
+  const controls = [
+    [mark("a", `👥 Hammasi (${total})`)],
+    [mark("f", `✅ Faol (${activeCount})`), mark("b", `🚫 Bloklagan (${blockedCount})`)],
+  ];
+  if (pages > 1) {
+    const nav = [];
+    if (page > 0) nav.push(cb("⬅️ Oldingi", `a:u_${filter}_${page - 1}`));
+    nav.push(cb(`${page + 1}/${pages}`, "a:noop"));
+    if (page < pages - 1) nav.push(cb("Keyingi ➡️", `a:u_${filter}_${page + 1}`));
+    controls.push(nav);
+  }
+  controls.push(...BACK_KB.reply_markup.inline_keyboard);
+
   const options = (buttons, links) => ({
-    ...ik([...buttons, ...BACK_KB.reply_markup.inline_keyboard]), entities: links,
+    ...ik([...buttons, ...controls]), entities: links,
     link_preview_options: { is_disabled: true },
   });
+  const RESTRICTED = /BUTTON_USER_PRIVACY_RESTRICTED|BUTTON_USER_INVALID|USER_ID_INVALID|INPUT_USER_DEACTIVATED/i;
+  const deliver = async (opts) => {
+    if (ctx.cb) {
+      try {
+        return await ctx.edit(text, opts);
+      } catch (e) {
+        const desc = e.desc || e.message || "";
+        if (/message is not modified/i.test(desc)) return; // o'sha sahifa qayta bosilgan, yangi xabar kerak emas
+        if (RESTRICTED.test(desc)) throw e;
+      }
+    }
+    return ctx.reply(text, opts);
+  };
   try {
-    return await put(ctx, text, options(rows, entities));
+    return await deliver(options(rows, entities));
   } catch (e) {
-    if (!/BUTTON_USER_PRIVACY_RESTRICTED|BUTTON_USER_INVALID|USER_ID_INVALID|INPUT_USER_DEACTIVATED/i.test(e.desc || e.message)) throw e;
-    return put(ctx, text, options(rows.filter(([btn]) => btn.url.startsWith("https:")), entities.filter(link => link.url.startsWith("https:"))));
+    if (!RESTRICTED.test(e.desc || e.message || "")) throw e;
+    // ba'zi foydalanuvchilar profilini yashirgan: faqat username'i bor (https) havolalarni qoldiramiz
+    return deliver(options(rows.filter(([btn]) => btn.url.startsWith("https:")), entities.filter((link) => link.url.startsWith("https:"))));
   }
 }
 
@@ -521,7 +585,10 @@ async function adminAction(ctx, name) {
     return put(ctx, await panelText(env), PANEL_KB);
   }
   if (name === "stats") { await ctx.answer(); return put(ctx, await statsText(env), BACK_KB); }
-  if (name === "users") { await ctx.answer(); return showUsers(ctx); }
+  if (name === "users") { await ctx.answer(); return showUsers(ctx, "a", 0); }
+  if (name === "noop") return ctx.answer();
+  const um = /^u_([afb])_(\d+)$/.exec(name);
+  if (um) { await ctx.answer(); return showUsers(ctx, um[1], Number(um[2])); }
   if (name === "bc") {
     await ctx.answer();
     await setJ(env, `adm:${id}`, { mode: "bc", btn: true });

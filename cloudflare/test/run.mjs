@@ -226,7 +226,66 @@ await press(owner, "a:stats");
 const st = last("editMessageText", (c) => /Statistika/.test(c.text));
 ok(st && /Yechilgan testlar: 3/.test(st.text) && /Admin: 3 kishi yechgan/.test(st.text), "statistika to'g'ri");
 await press(owner, "a:users");
-ok(last("editMessageText", (c) => /So'nggi foydalanuvchilar/.test(c.text)), "foydalanuvchilar ro'yxati");
+ok(last("editMessageText", (c) => /Foydalanuvchilar — Hammasi/.test(c.text) && /Sahifa 1\/1/.test(c.text)), "foydalanuvchilar ro'yxati");
+
+console.log("10a. Foydalanuvchilar: filtr va sahifalash");
+{
+  const kb = (c) => c.reply_markup.inline_keyboard.flat();
+  const profileBtns = (c) => kb(c).filter((b) => b.url);
+  const listLines = (c) => c.text.split("\n").filter((l) => /^\d+\. /.test(l));
+  // 40 ta vaqtinchalik foydalanuvchi: har 4-sidan bittasi botni bloklagan (jami 10 ta)
+  const ins = env.DB.raw.prepare("INSERT INTO users(id,name,username,joined,last_seen,blocked) VALUES(?,?,?,?,?,?)");
+  for (let i = 1; i <= 40; i++) ins.run(9000 + i, "Test" + i, i % 2 ? "test_user" + i : "", 1.8e12 + i, 1.8e12 + i, i % 4 === 0 ? 1 : 0);
+  const total = q("SELECT COUNT(*) c FROM users")[0].c;
+  const blockedN = q("SELECT COUNT(*) c FROM users WHERE blocked=1")[0].c;
+  const pages = Math.ceil(total / 15);
+
+  await press(owner, "a:users");
+  let c1 = last("editMessageText", (c) => /Foydalanuvchilar — Hammasi/.test(c.text));
+  ok(c1.text.includes(`Sahifa 1/${pages}`) && pages > 1, "bir nechta sahifa bor");
+  ok(listLines(c1).length === 15 && profileBtns(c1).length === 15, "birinchi sahifada 15 ta foydalanuvchi va 15 ta profil tugmasi");
+  ok(c1.text.includes(`Jami: ${total}`) && c1.text.includes(`Bloklagan: ${blockedN}`) && c1.text.includes(`Faol: ${total - blockedN}`), "jami, faol va bloklaganlar soni ko'rsatilgan");
+  ok(kb(c1).some((b) => b.callback_data === "a:u_f_0") && kb(c1).some((b) => b.callback_data === "a:u_b_0"), "Faol va Bloklagan tugmalari bor");
+  ok(kb(c1).some((b) => b.callback_data === "a:u_a_1") && !kb(c1).some((b) => /Oldingi/.test(b.text)), "birinchi sahifada faqat 'Keyingi' bor");
+  ok(c1.text.includes("30.11.2026") || /\d{2}\.\d{2}\.20\d\d/.test(c1.text), "qo'shilgan sana ko'rsatilgan");
+  ok(c1.entities.length === 15 && c1.entities.every((e) => e.type === "text_link" && e.url), "har bir ism bosiladigan havola");
+  ok(profileBtns(c1).some((b) => b.url === "https://t.me/test_user39") && profileBtns(c1).some((b) => b.url === "tg://user?id=9040"), "username bo'lsa t.me, bo'lmasa tg://user havola");
+
+  // hamma foydalanuvchi sahifalar orqali ko'rinadi, takrorlanmaydi
+  const seen = new Set();
+  for (let p = 0; p < pages; p++) {
+    await press(owner, `a:u_a_${p}`);
+    const c = last("editMessageText", (x) => /Foydalanuvchilar — Hammasi/.test(x.text));
+    ok(c.text.includes(`Sahifa ${p + 1}/${pages}`), `${p + 1}-sahifa ochildi`);
+    for (const b of profileBtns(c)) seen.add(b.url);
+  }
+  ok(seen.size === total, `barcha ${total} ta foydalanuvchi sahifalarda ko'rindi`);
+
+  await press(owner, "a:u_a_1");
+  const c2 = last("editMessageText", (c) => /Sahifa 2\//.test(c.text));
+  ok(listLines(c2)[0].startsWith("16. ") && kb(c2).some((b) => /Oldingi/.test(b.text)) && kb(c2).some((b) => /Keyingi/.test(b.text)), "2-sahifa 16-raqamdan boshlanadi, Oldingi va Keyingi bor");
+
+  await press(owner, "a:u_a_99");
+  const cLast = last("editMessageText", (c) => /Foydalanuvchilar — Hammasi/.test(c.text));
+  ok(cLast.text.includes(`Sahifa ${pages}/${pages}`) && !kb(cLast).some((b) => /Keyingi/.test(b.text)), "juda katta sahifa raqami oxirgi sahifaga tushadi");
+
+  await press(owner, "a:u_b_0");
+  const cb0 = last("editMessageText", (c) => /Botni bloklaganlar/.test(c.text));
+  ok(listLines(cb0).length === Math.min(15, blockedN) && listLines(cb0).every((l) => l.includes("🚫")), "Bloklaganlar bo'limida faqat bloklaganlar");
+  await press(owner, "a:u_f_0");
+  const cf0 = last("editMessageText", (c) => /Foydalanuvchilar — Faol/.test(c.text));
+  ok(listLines(cf0).length === 15 && listLines(cf0).every((l) => !l.includes("🚫")), "Faol bo'limida bloklaganlar yo'q");
+  const fPages = Math.ceil((total - blockedN) / 15);
+  await press(owner, `a:u_f_${fPages - 1}`);
+  ok(last("editMessageText", (c) => /Foydalanuvchilar — Faol/.test(c.text)).text.includes(`Sahifa ${fPages}/${fPages}`), "Faol bo'limi sahifalanadi");
+
+  await press(owner, "a:noop");
+  ok(last("answerCallbackQuery"), "sahifa raqami tugmasi xato bermaydi");
+  await press(friend, "a:u_a_1");
+  ok(last("answerCallbackQuery", (c) => /Faqat admin/.test(c.text || "")), "oddiy foydalanuvchi ro'yxatni ocholmaydi");
+
+  q("DELETE FROM users WHERE id > 9000");
+}
 
 console.log("11. Hammaga xabar yuborish");
 await press(owner, "a:bc");
