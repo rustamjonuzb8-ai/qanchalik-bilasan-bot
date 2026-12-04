@@ -1,6 +1,6 @@
 # Qanchalik Bilasan boti — Cloudflare Workers
 
-Render'dagi `index.js` o'rniga. Webhook + D1 baza + cron (kunlik savol, hammaga xabar).
+Botning yagona ishlaydigan versiyasi. Webhook + D1 baza + cron (kunlik savol, hammaga xabar).
 
 ## Sozlash
 Cloudflare > Workers > qanchalik-bilasan-bot > Settings > Variables and Secrets:

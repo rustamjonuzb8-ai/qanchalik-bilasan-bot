@@ -150,7 +150,7 @@ ok(last("sendMessage", (c) => c.chat_id === 2 && /60%/.test(c.text) && /Tashxis/
 ok(last("sendMessage", (c) => c.chat_id === 1 && /testingizni yechdi/.test(c.text)), "egasiga xabar ketdi");
 await say(friend, "/start " + qk);
 ok(last("sendMessage", (c) => /allaqachon yechgansiz/.test(c.text)), "qayta yechib bo'lmaydi");
-ok(q("SELECT * FROM polls WHERE uid=2").length === 0, "ishlatilgan so'rovnomalar tozalandi");
+ok(q("SELECT * FROM polls WHERE uid=2 AND step>=0").length === 0, "ishlatilgan so'rovnomalar yopildi");
 
 console.log("5. Tugmalar bilan zaxira usuli");
 await send({ poll_answer: { poll_id: "yoq", user: friend2, option_ids: [0] } });
@@ -350,5 +350,54 @@ ok((await setup.text()).includes("setWebhook"), "/setup webhook ulaydi");
 ok(last("setWebhook").allowed_updates.includes("poll_answer"), "poll_answer yangilanishlari yoqilgan");
 const dbg = await worker.fetch(new Request("https://w.example/debug?key=sec"), env, { waitUntil() {} });
 ok((await dbg.text()).includes("D1 baza: ishlayapti"), "/debug baza holatini ko'rsatadi");
+
+console.log("14. Eskirgan savol, javob testi, xato havola");
+{
+  const a = user(50, "Aziz"), b = user(51, "Bek");
+  const makeQuiz = async (u) => {
+    await press(u, "sty:5:mix");
+    const k = q("SELECT qk FROM quizzes WHERE owner=? ORDER BY rowid DESC LIMIT 1", u.id)[0].qk;
+    for (let i = 0; i < 5; i++) await press(u, `o:${k}:${i}:0`);
+    return k;
+  };
+  await say(a, "/start");
+  const ka = await makeQuiz(a);
+  ok(/ko'radi/.test(last("editMessageText", (c) => c.chat_id === 50).text), "javoblar sir degan va'da olib tashlandi");
+  await say(b, "/start yoqkod");
+  ok(/test topilmadi/.test(last("sendMessage", (c) => c.chat_id === 51).text), "xato havolada tushuntirish chiqadi");
+
+  const answer = (pid) => send({ poll_answer: { poll_id: pid, user: b, option_ids: [0] } });
+  const lastPoll = () => q("SELECT poll_id FROM polls WHERE uid=51 AND step>=0 ORDER BY rowid DESC LIMIT 1")[0].poll_id;
+  await say(b, `/start ${ka}`);
+  const p1 = lastPoll();
+  await answer(p1);
+  const sentPolls = () => all("sendPoll", (c) => c.chat_id === 51).length;
+  let n = sentPolls();
+  await answer(p1);
+  ok(sentPolls() === n, "takror kelgan javob e'tiborga olinmaydi");
+
+  const old = lastPoll();
+  env.DB.raw.prepare("DELETE FROM polls WHERE poll_id=?").run(old);
+  n = sentPolls();
+  await answer(old);
+  ok(sentPolls() === n + 1 && last("sendMessage", (c) => c.chat_id === 51 && /eskirgan/.test(c.text)), "eskirgan savol qayta yuborildi");
+  for (let i = 0; i < 4; i++) await answer(lastPoll());
+  ok(q("SELECT * FROM results WHERE qk=? AND uid=51", ka).length === 1, "test oxirigacha yechildi");
+  ok(last("sendMessage", (c) => c.chat_id === 51 && /Azizga avtomatik yuboraman/.test(c.text)), "do'stga oldindan aytildi");
+  await answer("umuman-yoq");
+  ok(/havolani qayta bosing/.test(last("sendMessage", (c) => c.chat_id === 51).text), "davom etadigan test bo'lmasa, yo'l ko'rsatiladi");
+
+  const kb = await makeQuiz(b);
+  const inv = last("sendMessage", (c) => c.chat_id === 50 && /ham test tuzdi/.test(c.text));
+  ok(inv && inv.reply_markup.inline_keyboard[0][0].url.endsWith("start=" + kb), "javob testi egasiga yuborildi");
+  ok(last("sendMessage", (c) => c.chat_id === 51 && /Azizga ham yuborildi/.test(c.text)), "do'stga tasdiq keldi");
+  const count = () => all("sendMessage", (c) => /ham test tuzdi/.test(c.text || "")).length;
+  const before2 = count();
+  await makeQuiz(b);
+  ok(count() === before2, "ikkinchi marta bezovta qilmaydi");
+  env.DB.raw.prepare("INSERT INTO kv(k,v) VALUES('inv:51',?)").run(JSON.stringify({ owner: 50, name: "Aziz", t: 1 }));
+  await makeQuiz(b);
+  ok(count() === before2, "7 kundan eski taklif yuborilmaydi");
+}
 
 console.log(`\nHammasi yaxshi: ${passed} ta tekshiruv o'tdi ✅`);

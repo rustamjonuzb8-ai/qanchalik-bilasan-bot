@@ -74,8 +74,8 @@ export default [
     opts: ["🤫 Hech kimga", "👨‍👩‍👧 Oilasiga", "🫂 Eng yaqin do'stiga", "📣 Hammaga, storiesda ham"],
     oo: ["🤫 Hech kimga", "👨‍👩‍👧 Oilamga", "🫂 Eng yaqin do'stimga", "📣 Hammaga, storiesda ham"] }, // #27
   { tag: "fun", o: "Telefoningiz yo'qolsa nima qilasiz?", g: "{N:ning} telefoni yo'qolsa, nima qiladi?",
-    opts: ["😱 Vahimaga tushadi", "🔎 Tinchgina qidiradi", "🛒 Yangisini oladi", "😌 Tinchlanib, xursand bo'ladi"],
-    oo: ["😱 Vahimaga tushaman", "🔎 Tinchgina qidiraman", "🛒 Yangisini olaman", "😌 Tinchlanib, xursand bo'laman"] }, // #28
+    opts: ["😱 Vahimaga tushadi", "🔎 Tinchgina qidiradi", "🛒 Yangisini oladi", "😌 Telefonsiz dam olganiga xursand bo'ladi"],
+    oo: ["😱 Vahimaga tushaman", "🔎 Tinchgina qidiraman", "🛒 Yangisini olaman", "😌 Telefonsiz dam olganimga xursand bo'laman"] }, // #28
   { tag: "fun", o: "Kayfiyatingiz ko'tarilishi uchun nima qilasiz?", g: "{N:ning} kayfiyati ko'tarilishi uchun nima qiladi?",
     opts: ["🎧 Musiqa tinglaydi", "☎️ Do'sti bilan gaplashadi", "🍔 Yaxshi ovqat yeydi", "🛌 Uxlaydi"],
     oo: ["🎧 Musiqa tinglayman", "☎️ Do'stim bilan gaplashaman", "🍔 Yaxshi ovqat yeyman", "🛌 Uxlayman"] }, // #29
@@ -232,8 +232,8 @@ export default [
     opts: ["⏱ Doim aniq vaqtida", "🕐 5-10 daqiqa kechikadi", "🐢 Tez-tez kechikadi", "🧘 Vaqtga bog'lanmaydi"],
     oo: ["⏱ Doim aniq vaqtida", "🕐 5-10 daqiqa kechikaman", "🐢 Tez-tez kechikaman", "🧘 Vaqtga bog'lanmayman"] }, // #87
   { tag: "life", o: "Kuniga qancha choy yoki kofe ichasiz?", g: "kuniga qancha choy yoki kofe ichadi?",
-    opts: ["1️⃣ 1-2 stakan", "3️⃣ 3-4 stakan", "🔥 5 tadan ko'p", "🚫 Deyarli ichmaydi"],
-    oo: ["1️⃣ 1-2 stakan", "3️⃣ 3-4 stakan", "🔥 5 tadan ko'p", "🚫 Deyarli ichmayman"] }, // #88
+    opts: ["1️⃣ 1-2 stakan", "3️⃣ 3-4 stakan", "🔥 5 va undan ko'p", "🚫 Deyarli ichmaydi"],
+    oo: ["1️⃣ 1-2 stakan", "3️⃣ 3-4 stakan", "🔥 5 va undan ko'p", "🚫 Deyarli ichmayman"] }, // #88
   { tag: "taste", o: "Qaysi musiqa janrini yoqtirasiz?", g: "qaysi musiqa janrini yoqtiradi?",
     opts: ["🎤 Rep", "🎶 Pop", "🎻 Milliy qo'shiqlar", "🎸 Rok"] }, // #89
   { tag: "taste", o: "Qaysi janrdagi kinolarni yoqtirasiz?", g: "qaysi janrdagi kinolarni yoqtiradi?",
@@ -312,8 +312,8 @@ export default [
     opts: ["🚗 «Yo'ldaman, 5 daqiqa»", "🚦 «Tirbandlik bo'ldi»", "🙏 «Uzr, uxlab qolibman»", "📵 Hech narsa demaydi, shunchaki keladi"],
     oo: ["🚗 «Yo'ldaman, 5 daqiqa»", "🚦 «Tirbandlik bo'ldi»", "🙏 «Uzr, uxlab qolibman»", "📵 Hech narsa demayman, shunchaki kelaman"] }, // #121
   { tag: "fun", o: "Bitta chiroyli selfi uchun nechta surat olasiz?", g: "bitta chiroyli selfi uchun nechta surat oladi?",
-    opts: ["📸 1-2 ta", "🤳 5-10 ta", "🔁 20 tadan ko'p", "🙈 Umuman selfi olmaydi"],
-    oo: ["📸 1-2 ta", "🤳 5-10 ta", "🔁 20 tadan ko'p", "🙈 Umuman selfi olmayman"] }, // #122
+    opts: ["📸 1-2 ta", "🤳 3-20 ta", "🔁 20 tadan ko'p", "🙈 Umuman selfi olmaydi"],
+    oo: ["📸 1-2 ta", "🤳 3-20 ta", "🔁 20 tadan ko'p", "🙈 Umuman selfi olmayman"] }, // #122
   { tag: "fun", o: "Qaysi ovqatni yoqtirmaysiz?", g: "qaysi ovqatni yoqtirmaydi?",
     opts: ["🐟 Baliq", "🍄 Qo'ziqorin", "🍆 Baqlajon", "🥛 Qatiq"] }, // #123
   { tag: "fun", o: "Yarim tunda och qolsangiz nima qilasiz?", g: "yarim tunda och qolsa nima qiladi?",
@@ -454,7 +454,7 @@ export default [
   { tag: "life", o: "Kunning qaysi qismi sizga eng og'ir?", g: "{N:ga} kunning qaysi qismi eng og'ir?",
     opts: ["🌅 Ertalab turish", "☀️ Tushlikdan keyin uyqu bosishi", "🌆 Kechqurungi charchoq", "🌙 Kechasi uxlay olmaslik"] }, // #177
   { tag: "taste", o: "Qaysi tilda kino ko'rishni yoqtirasiz?", g: "qaysi tilda kino ko'rishni yoqtiradi?",
-    opts: ["🇺🇿 O'zbek tilida", "🇷🇺 Rus tilida", "🇬🇧 Original (ingliz) tilida", "🇰🇷 Subtitrli koreys yoki turk serialini"] }, // #178
+    opts: ["🇺🇿 O'zbek tilida", "🇷🇺 Rus tilida", "🇬🇧 Original (ingliz) tilida", "💬 Boshqa tilda, subtitr bilan"] }, // #178
   { tag: "taste", o: "Qaysi ijtimoiy tarmoqni eng ko'p yoqtirasiz?", g: "qaysi ijtimoiy tarmoqni eng ko'p yoqtiradi?",
     opts: ["📸 Instagram", "✈️ Telegram", "🎵 TikTok", "▶️ YouTube"] }, // #179
   { tag: "taste", o: "Nonushtada nima yeysiz?", g: "nonushtada nima yeydi?",

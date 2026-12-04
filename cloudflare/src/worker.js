@@ -1,5 +1,5 @@
 // Qanchalik Bilasan boti — Cloudflare Workers (webhook + D1) versiyasi.
-// Render'dagi index.js bilan bir xil ishlaydi, faqat doim yoqiq turmaydi: xabar kelganda uyg'onadi.
+// Doim yoqiq turmaydi: xabar kelganda uyg'onadi.
 // Baza: D1 (SQLite). Kunlik savol va "hammaga xabar" cron orqali har daqiqada bo'laklab yuboriladi.
 import QUESTIONS from "./questions.js";
 import DAILY from "./daily_questions.js";
@@ -10,6 +10,8 @@ const LENGTHS = [5, 7, 10];
 const TZ_MS = 5 * 3600 * 1000; // O'zbekiston UTC+5, yozgi vaqt yo'q
 const DAILY_WINDOW = 3; // belgilangan soatdan keyin shuncha soat ichida yuboriladi
 const DAILY_SKIP_AFTER = 45 * DAY;
+const POLL_TTL = 60 * DAY; // do'st kech javob bersa ham bot tushunishi uchun
+const INVITE_TTL = 7 * DAY; // "javob testi" shu muddat ichida tuzilsa, avtomatik yuboriladi
 const MIN_FRIENDS = 3;
 const BACKUP_TAG = "QB-BACKUP";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -736,6 +738,9 @@ async function finishGuess(env, user, qk, quiz, guesses) {
   const dx = L.diagnosis(p); // kulgili tashxis (do'stga ham, egasiga ham bir xil ko'rinadi)
   await run(env, "INSERT OR IGNORE INTO results(qk,uid,name,p,hit,n,dx) VALUES(?,?,?,?,?,?,?)", qk, user.id, nameOf(user), p, hit, n, dx.idx);
 
+  // bu do'st endi o'z testini tuzsa, uni test egasiga avtomatik yuboramiz
+  if (quiz.owner !== user.id) await setJ(env, `inv:${user.id}`, { owner: quiz.owner, name: quiz.ownerName, t: Date.now() });
+
   const wrong = guesses
     .map((g, i) => [g, i])
     .filter(([g, i]) => g !== quiz.answers[i])
@@ -755,7 +760,8 @@ async function finishGuess(env, user, qk, quiz, guesses) {
     chat_id: user.id,
     text:
       `🎯 Siz ${L.sufName(quiz.ownerName, "ni")} ${p}% taniysiz!\n\n${L.marks(guesses, quiz.answers)}  (${hit}/${n})\n${L.title(p)}\n\n${dx.text}` +
-      (wrong.length ? `\n\n❌ Xatolaringiz:\n${wrong.join("\n")}` : "\n\n💯 Hammasini topdingiz!"),
+      (wrong.length ? `\n\n❌ Xatolaringiz:\n${wrong.join("\n")}` : "\n\n💯 Hammasini topdingiz!") +
+      (quiz.owner !== user.id ? `\n\n🔁 Endi o'z testingizni tuzing. Tayyor bo'lishi bilan uni ${L.sufName(quiz.ownerName, "ga")} avtomatik yuboraman!` : ""),
     ...ik(rows),
   });
   await sendSticker(env, user.id, L.mood(p));
@@ -768,6 +774,28 @@ async function finishGuess(env, user, qk, quiz, guesses) {
       ...(await shareKb(env, qk)),
     });
   } catch (e) {}
+}
+
+// "Endi sen ham mening testimni yech": bir marta yuboriladi
+async function sendReturnInvite(ctx, qk) {
+  const { env } = ctx;
+  const key = `inv:${ctx.from.id}`;
+  const inv = await getJ(env, key);
+  if (!inv) return;
+  if (!changed(await run(env, "DELETE FROM kv WHERE k=?", key))) return;
+  if (Date.now() - inv.t > INVITE_TTL) return;
+  const target = await first(env, "SELECT blocked FROM users WHERE id=?", inv.owner);
+  if (target && target.blocked) return;
+  try {
+    await tg(env, "sendMessage", {
+      chat_id: inv.owner,
+      text: `🔁 ${nameOf(ctx.from)} ham test tuzdi!\n\nEndi navbat sizda: uni qanchalik taniysiz? 👇`,
+      ...ik([[urlBtn("▶️ Testni yechish", await linkFor(env, qk))]]),
+    });
+  } catch (e) {
+    return; // egasiga yetib bormadi, do'stga "yuborildi" demaymiz
+  }
+  await ctx.reply(`📨 Testingiz ${L.sufName(inv.name, "ga")} ham yuborildi. Boshqa do'stlaringizga ham yuboring!`);
 }
 
 // ------------------------------------------------------------------ reyting
@@ -953,7 +981,8 @@ async function dailyTick(env) {
 
 // eski ma'lumotlarni tozalash (soatiga bir marta)
 async function housekeeping(env) {
-  await run(env, "DELETE FROM polls WHERE t<?", Date.now() - 2 * DAY);
+  await run(env, "DELETE FROM polls WHERE t<?", Date.now() - POLL_TTL);
+  await run(env, "DELETE FROM kv WHERE k LIKE 'inv:%' AND json_extract(v,'$.t') < ?", Date.now() - INVITE_TTL);
   const cutoff = new Date(Date.parse(todayKey() + "T00:00:00Z") - 3 * DAY).toISOString().slice(0, 10);
   await run(env, "DELETE FROM daily WHERE day<?", cutoff);
   await run(env, "DELETE FROM daily_votes WHERE day<?", cutoff);
@@ -977,6 +1006,12 @@ async function cmdStart(ctx, key) {
   }
   const quiz = key ? await getQuiz(env, key) : null;
   if (!quiz || quiz.answers.length !== quiz.qids.length) {
+    if (key) {
+      return ctx.reply(
+        "😕 Bu havola bo'yicha test topilmadi.\n\nDo'stingizdan havolani qayta yuborishini so'rang yoki o'zingiz test tuzing 👇",
+        mainKb(env, ctx.from.id)
+      );
+    }
     await sendSticker(env, ctx.chatId, "welcome");
     return ctx.reply(WELCOME, mainKb(env, ctx.from.id));
   }
@@ -1099,10 +1134,11 @@ async function onCallback(ctx, c) {
     await put(
       ctx,
       `${L.bar(quiz.qids.length, quiz.qids.length)}  ✅ Test tayyor!\n\nMana sizning havolangiz:\n${link}\n\n` +
-        `Uni do'stlaringizga yuboring. Javoblaringiz sir saqlanadi, ular faqat taxmin qiladi 🤫`,
+        `Uni do'stlaringizga yuboring. Do'stingiz javob bergach, siz nimani tanlaganingizni ko'radi 👀`,
       await shareKb(env, key)
     );
-    return sendSticker(env, ctx.chatId, "win");
+    await sendSticker(env, ctx.chatId, "win");
+    return sendReturnInvite(ctx, key);
   }
   if ((m = /^r:(\w+):(\d+)$/.exec(d))) {
     const [, key, stepS] = m;
@@ -1173,11 +1209,31 @@ async function onCallback(ctx, c) {
 
 async function onPollAnswer(ctx, a) {
   const { env } = ctx;
+  if (!a.option_ids.length || !a.user) return;
   const p = await first(env, "SELECT * FROM polls WHERE poll_id=?", a.poll_id);
-  if (!p || !a.option_ids.length || a.user.id !== p.uid) return;
-  if (!changed(await run(env, "DELETE FROM polls WHERE poll_id=?", a.poll_id))) return; // ikki marta kelsa, bittasini oladi
+  if (!p) return resumeStale(env, a.user.id); // so'rovnoma bazada yo'q (juda eski)
+  if (a.user.id !== p.uid) return;
+  // javob berilgan so'rovnoma step=-1 bo'lib qoladi: ikki marta kelsa, bittasini oladi
+  if (!changed(await run(env, "UPDATE polls SET step=-1 WHERE poll_id=? AND step>=0", a.poll_id))) return;
   const order = JSON.parse(p.ord);
   return recordGuess(env, a.user, p.qk, p.step, order[a.option_ids[0]]);
+}
+
+// Eskirgan savolga javob kelsa, bot jim qolmaydi: yarim qolgan testni davom ettiradi
+async function resumeStale(env, uid) {
+  const pr = await first(
+    env,
+    `SELECT p.qk qk, p.guesses guesses FROM progress p WHERE p.uid=?
+     AND NOT EXISTS (SELECT 1 FROM results r WHERE r.qk=p.qk AND r.uid=p.uid) ORDER BY p.rowid DESC LIMIT 1`,
+    uid
+  );
+  const quiz = pr ? await getQuiz(env, pr.qk) : null;
+  const step = quiz ? JSON.parse(pr.guesses).length : 0;
+  if (!quiz || step >= quiz.qids.length) {
+    return tg(env, "sendMessage", { chat_id: uid, text: "⌛️ Bu savol eskirgan. Testni davom ettirish uchun do'stingiz yuborgan havolani qayta bosing 👆" });
+  }
+  await tg(env, "sendMessage", { chat_id: uid, text: "⌛️ Bu savol eskirgan edi. Mana, qolgan joyidan davom etamiz 👇" });
+  return sendGuessQ(env, uid, pr.qk, step, quiz);
 }
 
 async function handleUpdate(env, u) {
