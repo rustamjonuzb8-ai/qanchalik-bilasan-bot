@@ -114,7 +114,7 @@ await press(owner, "len:5");
 ok(last("editMessageText", (c) => /Qanday savollar/.test(c.text)), "tur so'raldi");
 {
   const bs = last("editMessageText", (c) => /Qanday savollar/.test(c.text)).reply_markup.inline_keyboard.flat();
-  ok(bs.map((b) => `${b.callback_data.split(":")[2]}=${b.style}`).join() === "mix=success,fun=success,love=danger,friend=success,dilemma=danger", "5 ta rangli bo'lim");
+  ok(bs.map((b) => b.callback_data.split(":")[2]).join() === "mix,fun,love,friend,dilemma" && bs.every((b) => !b.style), "5 ta rangsiz bo'lim");
   const kb = calls.find((c) => c.chat_id === 1 && c.reply_markup && c.reply_markup.keyboard).reply_markup.keyboard.flat();
   ok(kb.find((b) => b.text === "🎮 Test tuzish").style === "success" && kb.every((b) => b.style), "menyu tugmalari rangli");
 }
@@ -411,9 +411,9 @@ console.log("14. Eskirgan savol, javob testi, xato havola");
 }
 
 {
-  const btns = calls.concat(allCallsSeen).flatMap((c) => (c.reply_markup ? (c.reply_markup.inline_keyboard || c.reply_markup.keyboard || []).flat() : []));
-  ok(btns.length > 50 && btns.every((b) => ["success", "danger"].includes(b.style)), `rangsiz tugma yo'q (${btns.length} ta tekshirildi)`);
-  ok(btns.filter((b) => /^(o|g|dq):[^:]*\d/.test(b.callback_data || "")).every((b) => b.style === "success"), "javob variantlari yashil");
+  const markups = calls.concat(allCallsSeen).map((c) => c.reply_markup).filter(Boolean);
+  ok(markups.flatMap((m) => (m.inline_keyboard || []).flat()).every((b) => !b.style), "xabar ichidagi tugmalar rangsiz");
+  ok(markups.flatMap((m) => (m.keyboard || []).flat()).every((b) => b.style), "menyu tugmalarining hammasi rangli");
 }
 
 console.log(`\nHammasi yaxshi: ${passed} ta tekshiruv o'tdi ✅`);

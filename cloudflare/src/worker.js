@@ -33,24 +33,7 @@ class TgError extends Error {
   }
 }
 
-// Hech bir tugma rangsiz qolmaydi: hamma xabar tg() dan o'tadi va rang shu yerda qo'yiladi.
-// Yangi tugma qo'shsangiz hech narsa qilish shart emas. Boshqa rang kerak bo'lsa, tugmaga style yozing.
-// danger = qizil (o'chirish, bekor qilish), success = yashil (qolgan hammasi). Ko'k ishlatilmaydi: ko'zni charchatadi.
-function autoStyle(b) {
-  if (/^(o|g|dq):[^:]*\d/.test(b.callback_data || "")) return "success"; // javob variantlari bir xil rangda
-  return /^(❌|🔕|🙈)/u.test(b.text) ? "danger" : "success";
-}
-function paintMarkup(markup) {
-  if (!markup) return markup;
-  const out = { ...markup };
-  for (const k of ["inline_keyboard", "keyboard"]) {
-    if (out[k]) out[k] = out[k].map((row) => row.map((b) => (b.style ? b : { ...b, style: autoStyle(b) })));
-  }
-  return out;
-}
-
 async function tg(env, method, params = {}) {
-  if (params.reply_markup) params = { ...params, reply_markup: paintMarkup(params.reply_markup) };
   const r = await fetch(`https://api.telegram.org/bot${clean(env.BOT_TOKEN)}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -91,9 +74,8 @@ const ik = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 
 const BTN = { new: "🎮 Test tuzish", res: "🏆 Natijalarim", links: "🔗 Havolalarim", help: "ℹ️ Yordam", admin: "🛠 Admin panel", daily: "🎯 Kunlik savol" };
 const MENU_TEXTS = Object.values(BTN);
-// Tugma rangi: success = yashil, primary = ko'k, danger = qizil. Rang yo'q bo'lsa oddiy ko'rinadi.
-const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "success", [BTN.links]: "success", [BTN.daily]: "danger" };
-const paint = (button, style) => (style ? { ...button, style } : button);
+// Faqat pastki menyu tugmalari rangli (success = yashil, danger = qizil). Boshqa tugmalar ataylab rangsiz.
+const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "success", [BTN.links]: "success", [BTN.daily]: "danger", [BTN.help]: "success", [BTN.admin]: "success" };
 
 const adminIds = (env) => String(env.ADMIN_IDS || "").split(",").map((s) => Number(s.trim())).filter(Boolean);
 const isAdmin = (env, id) => adminIds(env).includes(id);
@@ -101,7 +83,7 @@ const isAdmin = (env, id) => adminIds(env).includes(id);
 const mainKb = (env, id) => {
   const rows = [[BTN.new, BTN.res], [BTN.links, BTN.daily], [BTN.help]];
   if (isAdmin(env, id)) rows.push([BTN.admin]);
-  return { reply_markup: { keyboard: rows.map((r) => r.map((text) => paint({ text }, BTN_STYLE[text]))), resize_keyboard: true } };
+  return { reply_markup: { keyboard: rows.map((r) => r.map((text) => ({ text, style: BTN_STYLE[text] }))), resize_keyboard: true } };
 };
 
 const MENU = ik([
@@ -1114,7 +1096,7 @@ async function onCallback(ctx, c) {
     await ctx.answer();
     const n = Number(m[1]);
     if (!LENGTHS.includes(n)) return;
-    const btn = ([k, v]) => paint(cb(v.label, `sty:${n}:${k}`), v.color);
+    const btn = ([k, v]) => cb(v.label, `sty:${n}:${k}`);
     const [mix, ...rest] = Object.entries(L.STYLES).filter(([, v]) => !v.hidden);
     const rows = [[btn(mix)]];
     for (let i = 0; i < rest.length; i += 2) rows.push(rest.slice(i, i + 2).map(btn));

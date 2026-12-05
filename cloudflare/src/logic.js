@@ -7,17 +7,17 @@ const shuffle = (a) => {
   return b;
 };
 
-// hidden: tugmasi ko'rsatilmaydi (savollari Aralashda chiqaveradi). color: tugma rangi.
+// hidden: tugmasi ko'rsatilmaydi (savollari Aralashda chiqaveradi).
 // Test turlari. Eski testlar mix/fun/deep kalitlarini saqlagan, ularni o'zgartirmang.
 const STYLES = {
-  mix: { label: "🎲 Aralash (hammasidan)", test: () => true, color: "success" },
-  fun: { label: "😂 Kulgili", test: (t) => t === "fun", color: "success" },
+  mix: { label: "🎲 Aralash (hammasidan)", test: () => true },
+  fun: { label: "😂 Kulgili", test: (t) => t === "fun" },
   deep: { label: "🧠 Chuqur va hissiy", test: (t) => t === "deep" || t === "love", hidden: true },
-  love: { label: "❤️ Sevgi va munosabat", test: (t) => t === "love", color: "danger" },
-  friend: { label: "👫 Do'stlik", test: (t) => t === "friend", color: "success" },
+  love: { label: "❤️ Sevgi va munosabat", test: (t) => t === "love" },
+  friend: { label: "👫 Do'stlik", test: (t) => t === "friend" },
   life: { label: "🏠 Kundalik hayot", test: (t) => t === "life", hidden: true },
   taste: { label: "🎨 Did va qiziqish", test: (t) => t === "taste", hidden: true },
-  dilemma: { label: "🤔 Qiyin tanlov", test: (t) => t === "dilemma", color: "danger" },
+  dilemma: { label: "🤔 Qiyin tanlov", test: (t) => t === "dilemma" },
   uz: { label: "🇺🇿 O'zbekona", test: (t) => t === "uz", hidden: true },
   dream: { label: "🌠 Orzu va kelajak", test: (t) => t === "dream", hidden: true },
 };
