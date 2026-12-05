@@ -35,12 +35,10 @@ class TgError extends Error {
 
 // Hech bir tugma rangsiz qolmaydi: hamma xabar tg() dan o'tadi va rang shu yerda qo'yiladi.
 // Yangi tugma qo'shsangiz hech narsa qilish shart emas. Boshqa rang kerak bo'lsa, tugmaga style yozing.
-// success = yashil (boshlash, yuborish, tasdiqlash), danger = qizil (o'chirish, bekor qilish), primary = ko'k (qolgani).
+// danger = qizil (o'chirish, bekor qilish), success = yashil (qolgan hammasi). Ko'k ishlatilmaydi: ko'zni charchatadi.
 function autoStyle(b) {
-  if (/^(o|g|dq):[^:]*\d/.test(b.callback_data || "")) return "primary"; // javob variantlari bir xil rangda
-  if (/^(❌|🔕|🙈)/u.test(b.text)) return "danger";
-  if (/^(🎮|📤|✅|▶️|🔔|🔥)/u.test(b.text)) return "success";
-  return "primary";
+  if (/^(o|g|dq):[^:]*\d/.test(b.callback_data || "")) return "success"; // javob variantlari bir xil rangda
+  return /^(❌|🔕|🙈)/u.test(b.text) ? "danger" : "success";
 }
 function paintMarkup(markup) {
   if (!markup) return markup;
@@ -94,7 +92,7 @@ const ik = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 const BTN = { new: "🎮 Test tuzish", res: "🏆 Natijalarim", links: "🔗 Havolalarim", help: "ℹ️ Yordam", admin: "🛠 Admin panel", daily: "🎯 Kunlik savol" };
 const MENU_TEXTS = Object.values(BTN);
 // Tugma rangi: success = yashil, primary = ko'k, danger = qizil. Rang yo'q bo'lsa oddiy ko'rinadi.
-const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "primary", [BTN.links]: "primary", [BTN.daily]: "danger" };
+const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "success", [BTN.links]: "success", [BTN.daily]: "danger" };
 const paint = (button, style) => (style ? { ...button, style } : button);
 
 const adminIds = (env) => String(env.ADMIN_IDS || "").split(",").map((s) => Number(s.trim())).filter(Boolean);

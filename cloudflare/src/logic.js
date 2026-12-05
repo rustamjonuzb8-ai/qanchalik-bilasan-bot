@@ -11,10 +11,10 @@ const shuffle = (a) => {
 // Test turlari. Eski testlar mix/fun/deep kalitlarini saqlagan, ularni o'zgartirmang.
 const STYLES = {
   mix: { label: "🎲 Aralash (hammasidan)", test: () => true, color: "success" },
-  fun: { label: "😂 Kulgili", test: (t) => t === "fun", color: "primary" },
+  fun: { label: "😂 Kulgili", test: (t) => t === "fun", color: "success" },
   deep: { label: "🧠 Chuqur va hissiy", test: (t) => t === "deep" || t === "love", hidden: true },
   love: { label: "❤️ Sevgi va munosabat", test: (t) => t === "love", color: "danger" },
-  friend: { label: "👫 Do'stlik", test: (t) => t === "friend", color: "primary" },
+  friend: { label: "👫 Do'stlik", test: (t) => t === "friend", color: "success" },
   life: { label: "🏠 Kundalik hayot", test: (t) => t === "life", hidden: true },
   taste: { label: "🎨 Did va qiziqish", test: (t) => t === "taste", hidden: true },
   dilemma: { label: "🤔 Qiyin tanlov", test: (t) => t === "dilemma", color: "danger" },
