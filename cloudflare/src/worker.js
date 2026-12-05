@@ -33,7 +33,26 @@ class TgError extends Error {
   }
 }
 
+// Hech bir tugma rangsiz qolmaydi: hamma xabar tg() dan o'tadi va rang shu yerda qo'yiladi.
+// Yangi tugma qo'shsangiz hech narsa qilish shart emas. Boshqa rang kerak bo'lsa, tugmaga style yozing.
+// success = yashil (boshlash, yuborish, tasdiqlash), danger = qizil (o'chirish, bekor qilish), primary = ko'k (qolgani).
+function autoStyle(b) {
+  if (/^(o|g|dq):[^:]*\d/.test(b.callback_data || "")) return "primary"; // javob variantlari bir xil rangda
+  if (/^(❌|🔕|🙈)/u.test(b.text)) return "danger";
+  if (/^(🎮|📤|✅|▶️|🔔|🔥)/u.test(b.text)) return "success";
+  return "primary";
+}
+function paintMarkup(markup) {
+  if (!markup) return markup;
+  const out = { ...markup };
+  for (const k of ["inline_keyboard", "keyboard"]) {
+    if (out[k]) out[k] = out[k].map((row) => row.map((b) => (b.style ? b : { ...b, style: autoStyle(b) })));
+  }
+  return out;
+}
+
 async function tg(env, method, params = {}) {
+  if (params.reply_markup) params = { ...params, reply_markup: paintMarkup(params.reply_markup) };
   const r = await fetch(`https://api.telegram.org/bot${clean(env.BOT_TOKEN)}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

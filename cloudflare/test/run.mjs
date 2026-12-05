@@ -34,6 +34,7 @@ function makeD1() {
 
 // ---------------------------------------------------------------- soxta Telegram
 const calls = [];
+const allCallsSeen = [];
 let msgId = 1000;
 let pollId = 1;
 let failStickers = true;
@@ -50,6 +51,7 @@ globalThis.fetch = async (url, init) => {
   if (init && typeof init.body === "string") params = JSON.parse(init.body);
   else if (init && init.body instanceof FormData) params = { _form: true, chat_id: init.body.get("chat_id"), caption: init.body.get("caption") };
   calls.push({ method, ...params });
+  allCallsSeen.push({ method, ...params });
   const ok = (result) => new Response(JSON.stringify({ ok: true, result }), { status: 200 });
   const err = (code, description) => new Response(JSON.stringify({ ok: false, error_code: code, description }), { status: code });
   switch (method) {
@@ -114,7 +116,7 @@ ok(last("editMessageText", (c) => /Qanday savollar/.test(c.text)), "tur so'raldi
   const bs = last("editMessageText", (c) => /Qanday savollar/.test(c.text)).reply_markup.inline_keyboard.flat();
   ok(bs.map((b) => `${b.callback_data.split(":")[2]}=${b.style}`).join() === "mix=success,fun=primary,love=danger,friend=primary,dilemma=danger", "5 ta rangli bo'lim");
   const kb = calls.find((c) => c.chat_id === 1 && c.reply_markup && c.reply_markup.keyboard).reply_markup.keyboard.flat();
-  ok(kb.find((b) => b.text === "🎮 Test tuzish").style === "success" && !kb.find((b) => b.text === "ℹ️ Yordam").style, "menyu tugmalari rangli");
+  ok(kb.find((b) => b.text === "🎮 Test tuzish").style === "success" && kb.every((b) => b.style), "menyu tugmalari rangli");
 }
 await press(owner, "sty:5:mix");
 let quiz = q("SELECT * FROM quizzes")[0];
@@ -406,6 +408,12 @@ console.log("14. Eskirgan savol, javob testi, xato havola");
   env.DB.raw.prepare("INSERT INTO kv(k,v) VALUES('inv:51',?)").run(JSON.stringify({ owner: 50, name: "Aziz", t: 1 }));
   await makeQuiz(b);
   ok(count() === before2, "7 kundan eski taklif yuborilmaydi");
+}
+
+{
+  const btns = calls.concat(allCallsSeen).flatMap((c) => (c.reply_markup ? (c.reply_markup.inline_keyboard || c.reply_markup.keyboard || []).flat() : []));
+  ok(btns.length > 50 && btns.every((b) => ["primary", "success", "danger"].includes(b.style)), `rangsiz tugma yo'q (${btns.length} ta tekshirildi)`);
+  ok(btns.filter((b) => /^(o|g|dq):[^:]*\d/.test(b.callback_data || "")).every((b) => b.style === "primary"), "javob variantlari ko'k");
 }
 
 console.log(`\nHammasi yaxshi: ${passed} ta tekshiruv o'tdi ✅`);
