@@ -10,6 +10,7 @@ const LENGTHS = [5, 7, 10];
 const TZ_MS = 5 * 3600 * 1000; // O'zbekiston UTC+5, yozgi vaqt yo'q
 const DAILY_WINDOW = 3; // belgilangan soatdan keyin shuncha soat ichida yuboriladi
 const DAILY_SKIP_AFTER = 45 * DAY;
+const DAILY_FIRST = 41; // shu indeksdan oldingilari eski savollar: yuborilmaydi, lekin o'chirilmaydi (bazada indeks saqlanadi)
 const POLL_TTL = 60 * DAY; // do'st kech javob bersa ham bot tushunishi uchun
 const INVITE_TTL = 7 * DAY; // "javob testi" shu muddat ichida tuzilsa, avtomatik yuboriladi
 const MIN_FRIENDS = 3;
@@ -69,6 +70,9 @@ const ik = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 
 const BTN = { new: "🎮 Test tuzish", res: "🏆 Natijalarim", links: "🔗 Havolalarim", help: "ℹ️ Yordam", admin: "🛠 Admin panel", daily: "🎯 Kunlik savol" };
 const MENU_TEXTS = Object.values(BTN);
+// Tugma rangi: success = yashil, primary = ko'k, danger = qizil. Rang yo'q bo'lsa oddiy ko'rinadi.
+const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "primary", [BTN.links]: "primary", [BTN.daily]: "danger" };
+const paint = (button, style) => (style ? { ...button, style } : button);
 
 const adminIds = (env) => String(env.ADMIN_IDS || "").split(",").map((s) => Number(s.trim())).filter(Boolean);
 const isAdmin = (env, id) => adminIds(env).includes(id);
@@ -76,7 +80,7 @@ const isAdmin = (env, id) => adminIds(env).includes(id);
 const mainKb = (env, id) => {
   const rows = [[BTN.new, BTN.res], [BTN.links, BTN.daily], [BTN.help]];
   if (isAdmin(env, id)) rows.push([BTN.admin]);
-  return { reply_markup: { keyboard: rows.map((r) => r.map((text) => ({ text }))), resize_keyboard: true } };
+  return { reply_markup: { keyboard: rows.map((r) => r.map((text) => paint({ text }, BTN_STYLE[text]))), resize_keyboard: true } };
 };
 
 const MENU = ik([
@@ -862,14 +866,13 @@ async function showResults(ctx) {
 // ------------------------------------------------------------------ kunlik savol
 const tkDate = () => new Date(Date.now() + TZ_MS);
 const todayKey = () => tkDate().toISOString().slice(0, 10);
-const prevKey = (key) => new Date(Date.parse(key + "T00:00:00Z") - DAY).toISOString().slice(0, 10);
 const dailyHour = (env) => {
   const h = env.DAILY_HOUR;
   return h && Number.isInteger(Number(h)) ? Math.min(23, Math.max(0, Number(h))) : 19;
 };
 
 async function ensureDay(env, key) {
-  const qi = Math.floor(Date.parse(key + "T00:00:00Z") / DAY) % DAILY.length;
+  const qi = DAILY_FIRST + (Math.floor(Date.parse(key + "T00:00:00Z") / DAY) % (DAILY.length - DAILY_FIRST));
   await run(env, "INSERT OR IGNORE INTO daily(day,qi) VALUES(?,?)", key, qi);
   return { day: key, qi: (await first(env, "SELECT qi FROM daily WHERE day=?", key)).qi };
 }
@@ -883,17 +886,6 @@ async function dayVotes(env, key, nopts) {
 }
 const sum = (a) => a.reduce((s, v) => s + (Number(v) || 0), 0);
 
-async function prevSummary(env, key) {
-  const pk = prevKey(key);
-  const q = dayQ(await getDay(env, pk));
-  if (!q) return "";
-  const votes = await dayVotes(env, pk, q.opts.length);
-  const total = sum(votes);
-  if (total < 3) return "";
-  const top = votes.indexOf(Math.max(...votes));
-  return `📊 Kechagi savol: «${q.q}»\nEng ko'p tanlangan: ${q.opts[top]} (${Math.round((votes[top] / total) * 100)}%)\n\n`;
-}
-
 const dailyToggleBtn = (off) => cb(off ? "🔔 Kunlik savolni yoqish" : "🔕 Kunlik savolni o'chirish", off ? "dq:on" : "dq:off");
 
 // MUHIM: o'chirish/yoqish tugmasi doim OXIRGI qatorda turadi (dq:on/off uni shu joydan almashtiradi)
@@ -904,7 +896,7 @@ async function dailyView(env, key, day, uid) {
   const mineRow = uid ? await first(env, "SELECT opt FROM daily_votes WHERE day=? AND uid=?", key, uid) : null;
   if (!mineRow) {
     return {
-      text: `🎯 Kunlik savol\n\n${await prevSummary(env, key)}${q.q}\n\n👇 Javobingizni tanlang. Boshqalar nima tanlaganini ham ko'rasiz!`,
+      text: `🎯 Kunlik savol\n\n${q.q}\n\n👇 Javobingizni tanlang. Boshqalar nima tanlaganini ham ko'rasiz!`,
       extra: ik([...q.opts.map((o, i) => [cb(o, `dq:${key}:${i}`)]), [dailyToggleBtn(off)]]),
     };
   }
@@ -1100,8 +1092,8 @@ async function onCallback(ctx, c) {
     await ctx.answer();
     const n = Number(m[1]);
     if (!LENGTHS.includes(n)) return;
-    const btn = ([k, v]) => cb(v.label, `sty:${n}:${k}`);
-    const [mix, ...rest] = Object.entries(L.STYLES);
+    const btn = ([k, v]) => paint(cb(v.label, `sty:${n}:${k}`), v.color);
+    const [mix, ...rest] = Object.entries(L.STYLES).filter(([, v]) => !v.hidden);
     const rows = [[btn(mix)]];
     for (let i = 0; i < rest.length; i += 2) rows.push(rest.slice(i, i + 2).map(btn));
     return put(ctx, "Qanday savollar bo'lsin? 👇", ik(rows));

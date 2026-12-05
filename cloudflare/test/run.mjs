@@ -110,6 +110,12 @@ await say(owner, "🎮 Test tuzish");
 ok(last("sendMessage", (c) => /Nechta savol/.test(c.text)), "uzunlik so'raldi");
 await press(owner, "len:5");
 ok(last("editMessageText", (c) => /Qanday savollar/.test(c.text)), "tur so'raldi");
+{
+  const bs = last("editMessageText", (c) => /Qanday savollar/.test(c.text)).reply_markup.inline_keyboard.flat();
+  ok(bs.map((b) => `${b.callback_data.split(":")[2]}=${b.style}`).join() === "mix=success,fun=primary,love=danger,friend=primary,dilemma=danger", "5 ta rangli bo'lim");
+  const kb = calls.find((c) => c.chat_id === 1 && c.reply_markup && c.reply_markup.keyboard).reply_markup.keyboard.flat();
+  ok(kb.find((b) => b.text === "🎮 Test tuzish").style === "success" && !kb.find((b) => b.text === "ℹ️ Yordam").style, "menyu tugmalari rangli");
+}
 await press(owner, "sty:5:mix");
 let quiz = q("SELECT * FROM quizzes")[0];
 ok(quiz && JSON.parse(quiz.qids).length === 5, "5 savollik test yaratildi");
@@ -184,6 +190,8 @@ console.log("8. Kunlik savol (qo'lda)");
 await say(friend, "🎯 Kunlik savol");
 const dq = last("sendMessage", (c) => c.chat_id === 2 && /Kunlik savol/.test(c.text));
 ok(dq && dq.reply_markup.inline_keyboard.length === 5, "savol va 4 variant + o'chirish tugmasi");
+ok(q("SELECT qi FROM daily").every((r) => r.qi >= 41), "yangi kunlik savol tanlandi");
+ok(!/Kechagi/.test(dq.text), "kechagi savol takrorlanmaydi");
 const dqData = dq.reply_markup.inline_keyboard[1][0].callback_data;
 await press(friend, dqData);
 ok(last("editMessageText", (c) => /Jami 1 kishi javob berdi/.test(c.text) && /✅ siz/.test(c.text)), "ovoz qabul qilindi, natija ko'rsatildi");
