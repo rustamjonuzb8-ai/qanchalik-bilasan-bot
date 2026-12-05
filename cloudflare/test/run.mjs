@@ -190,7 +190,7 @@ console.log("8. Kunlik savol (qo'lda)");
 await say(friend, "🎯 Kunlik savol");
 const dq = last("sendMessage", (c) => c.chat_id === 2 && /Kunlik savol/.test(c.text));
 ok(dq && dq.reply_markup.inline_keyboard.length === 5, "savol va 4 variant + o'chirish tugmasi");
-ok(q("SELECT qi FROM daily").every((r) => r.qi >= 41), "yangi kunlik savol tanlandi");
+ok(q("SELECT qi FROM daily").every((r) => r.qi >= 0 && r.qi < 101 && ![45, 52, 37].includes(r.qi)), "yangi kunlik savol tanlandi");
 ok(!/Kechagi/.test(dq.text), "kechagi savol takrorlanmaydi");
 const dqData = dq.reply_markup.inline_keyboard[1][0].callback_data;
 await press(friend, dqData);

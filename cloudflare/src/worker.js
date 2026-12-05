@@ -10,7 +10,11 @@ const LENGTHS = [5, 7, 10];
 const TZ_MS = 5 * 3600 * 1000; // O'zbekiston UTC+5, yozgi vaqt yo'q
 const DAILY_WINDOW = 3; // belgilangan soatdan keyin shuncha soat ichida yuboriladi
 const DAILY_SKIP_AFTER = 45 * DAY;
-const DAILY_FIRST = 41; // shu indeksdan oldingilari eski savollar: yuborilmaydi, lekin o'chirilmaydi (bazada indeks saqlanadi)
+// Aylanmadan chiqarilgan (o'xshash yoki tushunarsiz) kunlik savollar. Fayldan o'chirilmaydi: bazada indeks saqlanadi.
+const DAILY_SKIP = new Set([7, 8, 29, 35, 36, 37, 39, 45, 46, 47, 52, 53, 56, 61, 62, 63, 64, 65, 66, 67, 68, 70]);
+const DAILY_NEW = 71; // shu indeksdan boshlab eng yangi savollar: navbatda birinchi turadi
+const DAILY_START = Date.parse("2026-12-05T00:00:00Z"); // navbat shu kundan boshlanadi
+const DAILY_ORDER = [...DAILY.keys()].slice(DAILY_NEW).concat([...DAILY.keys()].slice(0, DAILY_NEW)).filter((i) => !DAILY_SKIP.has(i));
 const POLL_TTL = 60 * DAY; // do'st kech javob bersa ham bot tushunishi uchun
 const INVITE_TTL = 7 * DAY; // "javob testi" shu muddat ichida tuzilsa, avtomatik yuboriladi
 const MIN_FRIENDS = 3;
@@ -872,7 +876,8 @@ const dailyHour = (env) => {
 };
 
 async function ensureDay(env, key) {
-  const qi = DAILY_FIRST + (Math.floor(Date.parse(key + "T00:00:00Z") / DAY) % (DAILY.length - DAILY_FIRST));
+  const n = DAILY_ORDER.length;
+  const qi = DAILY_ORDER[(((Date.parse(key + "T00:00:00Z") - DAILY_START) / DAY) % n + n) % n];
   await run(env, "INSERT OR IGNORE INTO daily(day,qi) VALUES(?,?)", key, qi);
   return { day: key, qi: (await first(env, "SELECT qi FROM daily WHERE day=?", key)).qi };
 }
