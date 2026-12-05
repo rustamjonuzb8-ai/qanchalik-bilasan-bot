@@ -74,8 +74,8 @@ const ik = (rows) => ({ reply_markup: { inline_keyboard: rows } });
 
 const BTN = { new: "🎮 Test tuzish", res: "🏆 Natijalarim", links: "🔗 Havolalarim", help: "ℹ️ Yordam", admin: "🛠 Admin panel", daily: "🎯 Kunlik savol" };
 const MENU_TEXTS = Object.values(BTN);
-// Faqat pastki menyu tugmalari rangli (success = yashil, danger = qizil). Boshqa tugmalar ataylab rangsiz.
-const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "success", [BTN.links]: "success", [BTN.daily]: "danger", [BTN.help]: "success", [BTN.admin]: "success" };
+// Faqat pastki menyu tugmalari rangli (success = yashil, primary = ko'k, danger = qizil), shaxmat tartibida.
+const BTN_STYLE = { [BTN.new]: "success", [BTN.res]: "primary", [BTN.links]: "primary", [BTN.daily]: "danger", [BTN.help]: "success", [BTN.admin]: "primary" };
 
 const adminIds = (env) => String(env.ADMIN_IDS || "").split(",").map((s) => Number(s.trim())).filter(Boolean);
 const isAdmin = (env, id) => adminIds(env).includes(id);
